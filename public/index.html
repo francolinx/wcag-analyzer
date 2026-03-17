@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WCAG 2.1 AA Accessibility Analyzer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0e1117;
+      color: #fafafa;
+      line-height: 1.6;
+    }
+
+    .container { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+    /* Header */
+    h1 { font-size: 1.75rem; margin-bottom: 0.25rem; }
+    .badge {
+      display: inline-block;
+      font-weight: 700;
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 4px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .badge-nvidia { background: #76b900; color: #000; }
+    .badge-langgraph { background: #1c1c1c; color: #fff; }
+    .subtitle { color: #888; font-size: 0.85rem; margin-bottom: 1.5rem; }
+    hr { border: none; border-top: 1px solid #333; margin: 1.5rem 0; }
+
+    /* Input row */
+    .input-row { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; }
+    .input-row input {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      border-radius: 6px;
+      border: 1px solid #333;
+      background: #1a1a2e;
+      color: #fafafa;
+      font-size: 1rem;
+      outline: none;
+    }
+    .input-row input:focus { border-color: #76b900; }
+    .input-row button {
+      padding: 0.65rem 1.75rem;
+      border-radius: 6px;
+      border: none;
+      background: #76b900;
+      color: #000;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .input-row button:hover { background: #8bd100; }
+    .input-row button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Status */
+    .status { text-align: center; padding: 2rem 0; color: #888; }
+    .status.error { color: #ff4b4b; }
+    .spinner {
+      display: inline-block;
+      width: 24px; height: 24px;
+      border: 3px solid #333;
+      border-top-color: #76b900;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Results */
+    #results { display: none; }
+
+    .score-section { display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; }
+    .score-box { text-align: center; min-width: 140px; }
+    .score-big { font-size: 3.5rem; font-weight: 800; line-height: 1; }
+    .score-label { font-size: 0.9rem; color: #888; margin-top: 0.25rem; }
+
+    .summary-box { flex: 1; min-width: 200px; }
+    .summary-box h3 { margin-bottom: 0.5rem; }
+
+    .pill {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      margin-right: 6px;
+      margin-bottom: 4px;
+    }
+    .pill-critical { background: #ff4b4b22; color: #ff4b4b; border: 1px solid #ff4b4b; }
+    .pill-warning  { background: #ffa60022; color: #ffa600; border: 1px solid #ffa600; }
+    .pill-pass     { background: #21c35422; color: #21c354; border: 1px solid #21c354; }
+
+    .meta { color: #aaa; font-size: 0.9rem; margin-top: 0.5rem; }
+
+    /* Criterion list */
+    .criteria-list { list-style: none; margin-top: 0.5rem; }
+    .criteria-list li { margin-bottom: 0.25rem; }
+    .criteria-list li strong { color: #fafafa; }
+
+    /* Violation cards */
+    .violation-group { margin-bottom: 1rem; }
+    .violation-group summary {
+      cursor: pointer;
+      font-weight: 600;
+      padding: 0.75rem 1rem;
+      background: #1a1a2e;
+      border: 1px solid #333;
+      border-radius: 8px;
+      list-style: none;
+    }
+    .violation-group summary::-webkit-details-marker { display: none; }
+    .violation-group summary::before { content: "▸ "; }
+    .violation-group[open] summary::before { content: "▾ "; }
+
+    .violation-card {
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin: 0.75rem 0 0.75rem 1rem;
+      background: #0e1117;
+    }
+    .violation-card .criterion-tag {
+      display: inline-block;
+      background: #262730;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      color: #ccc;
+      margin-left: 6px;
+    }
+    .violation-card p { margin-top: 0.75rem; }
+
+    .code-columns { display: flex; gap: 1rem; margin-top: 0.75rem; flex-wrap: wrap; }
+    .code-columns > div { flex: 1; min-width: 200px; }
+    .code-columns label { font-weight: 600; font-size: 0.85rem; color: #aaa; }
+    .code-columns pre {
+      background: #1a1a2e;
+      padding: 0.75rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      margin-top: 0.25rem;
+    }
+
+    .explanation {
+      background: #1c2333;
+      border-left: 3px solid #3b82f6;
+      padding: 0.75rem 1rem;
+      border-radius: 0 6px 6px 0;
+      margin-top: 0.5rem;
+      font-size: 0.9rem;
+    }
+
+    .compliant-section summary {
+      cursor: pointer;
+      color: #21c354;
+      font-weight: 600;
+      padding: 0.5rem 0;
+    }
+    .compliant-section ul { list-style: disc; padding-left: 1.5rem; color: #aaa; }
+
+    .footer { color: #555; font-size: 0.8rem; text-align: center; margin-top: 2rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>
+      &#9855; WCAG 2.1 AA Accessibility Analyzer
+      <span class="badge badge-nvidia">NVIDIA Nemotron</span>
+      <span class="badge badge-langgraph">LangGraph</span>
+    </h1>
+    <div class="subtitle">3-agent AI system: Crawler &rarr; Analyzer &rarr; Reporter &nbsp;|&nbsp; NVIDIA GTC Hackathon &mdash; Agents for Impact</div>
+    <hr>
+
+    <div class="input-row">
+      <input type="url" id="urlInput" placeholder="https://www.w3.org/WAI/demos/bad/" />
+      <button id="analyzeBtn" onclick="runAnalysis()">Analyze</button>
+    </div>
+
+    <div id="statusArea" class="status" style="display:none;"></div>
+
+    <div id="results">
+      <hr>
+      <div class="score-section">
+        <div class="score-box">
+          <div class="score-big" id="scoreValue">--</div>
+          <div class="score-label">Overall Score / 100</div>
+        </div>
+        <div class="summary-box">
+          <h3>Summary</h3>
+          <div id="pillsArea"></div>
+          <div class="meta" id="metaArea"></div>
+        </div>
+      </div>
+
+      <hr>
+      <div id="criteriaSection"></div>
+      <hr>
+      <h3>Detailed Violations</h3>
+      <div id="violationsArea"></div>
+      <div id="compliantArea"></div>
+    </div>
+
+    <hr>
+    <div class="footer">
+      Built for NVIDIA GTC Hackathon &mdash; Agents for Impact &nbsp;|&nbsp;
+      Powered by NVIDIA Nemotron + LangGraph &nbsp;|&nbsp; WCAG 2.1 AA Criteria
+    </div>
+  </div>
+
+  <script>
+    async function runAnalysis() {
+      const urlInput = document.getElementById('urlInput');
+      const btn = document.getElementById('analyzeBtn');
+      const statusArea = document.getElementById('statusArea');
+      const resultsDiv = document.getElementById('results');
+
+      const url = urlInput.value.trim();
+      if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) {
+        statusArea.style.display = 'block';
+        statusArea.className = 'status error';
+        statusArea.textContent = 'Please enter a valid URL starting with http:// or https://';
+        return;
+      }
+
+      // Show loading
+      btn.disabled = true;
+      resultsDiv.style.display = 'none';
+      statusArea.style.display = 'block';
+      statusArea.className = 'status';
+      statusArea.innerHTML = '<span class="spinner"></span> Analyzing&hellip; This may take up to 60 seconds.';
+
+      try {
+        const resp = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+          throw new Error(err.detail || 'Analysis failed');
+        }
+
+        const report = await resp.json();
+        renderReport(report);
+        statusArea.style.display = 'none';
+        resultsDiv.style.display = 'block';
+      } catch (e) {
+        statusArea.className = 'status error';
+        statusArea.textContent = 'Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderReport(r) {
+      // Score
+      const scoreEl = document.getElementById('scoreValue');
+      scoreEl.textContent = r.overall_score;
+      scoreEl.style.color = r.overall_score >= 80 ? '#21c354' : r.overall_score >= 50 ? '#ffa600' : '#ff4b4b';
+
+      // Pills
+      document.getElementById('pillsArea').innerHTML =
+        `<span class="pill pill-critical">Critical: ${r.critical_count}</span>` +
+        `<span class="pill pill-warning">Warning: ${r.warning_count}</span>` +
+        `<span class="pill pill-pass">Pass: ${r.pass_count}</span>`;
+
+      document.getElementById('metaArea').innerHTML =
+        `<strong>Elements analyzed:</strong> ${r.total_elements}<br><strong>URL:</strong> <code>${escHtml(r.url)}</code>`;
+
+      // Criteria
+      const NAMES = {
+        '1.1.1':'Non-text Content','1.3.1':'Info and Relationships','1.4.3':'Contrast Minimum',
+        '2.1.1':'Keyboard','2.4.4':'Link Purpose','2.4.6':'Headings and Labels',
+        '3.3.1':'Error Identification','3.3.2':'Labels or Instructions'
+      };
+      const bc = r.violations_by_criterion || {};
+      const crits = Object.keys(bc).sort();
+      const criteriaSection = document.getElementById('criteriaSection');
+      if (crits.length) {
+        let html = '<h3>Violations by WCAG Criterion</h3><ul class="criteria-list">';
+        crits.forEach(c => {
+          const name = NAMES[c] || c;
+          const count = bc[c];
+          html += `<li><strong>${c} ${name}</strong> &mdash; ${count} violation${count!==1?'s':''}</li>`;
+        });
+        html += '</ul>';
+        criteriaSection.innerHTML = html;
+      } else {
+        criteriaSection.innerHTML = '';
+      }
+
+      // Violations
+      const violating = (r.detailed_results || []).filter(e => e.violations && e.violations.length);
+      const compliant = (r.detailed_results || []).filter(e => !e.violations || !e.violations.length);
+      const vArea = document.getElementById('violationsArea');
+
+      if (!violating.length) {
+        vArea.innerHTML = '<p style="color:#21c354;">No violations found &mdash; this page appears compliant with the analyzed criteria.</p>';
+      } else {
+        let html = '';
+        violating.forEach(elem => {
+          const etype = (elem.element_type || 'element').toUpperCase();
+          const n = elem.violations.length;
+          const hasCrit = elem.violations.some(v => (v.severity||'').toLowerCase() === 'critical');
+          const icon = hasCrit ? '&#128308;' : '&#128993;';
+
+          html += `<details class="violation-group"><summary>${icon} ${escHtml(etype)} &mdash; ${n} issue${n!==1?'s':''}</summary>`;
+          html += `<div style="margin:0.5rem 0 0.5rem 1rem;"><label style="font-weight:600;color:#aaa;">Element HTML:</label><pre>${escHtml(elem.html_snippet||'')}</pre></div>`;
+
+          elem.violations.forEach(v => {
+            const sev = (v.severity||'warning').toLowerCase();
+            const sevColor = sev==='critical'?'#ff4b4b':sev==='warning'?'#ffa600':'#21c354';
+            const sevLabel = sev.toUpperCase();
+
+            html += `<div class="violation-card">
+              <span class="pill" style="background:${sevColor}22;color:${sevColor};border:1px solid ${sevColor};">${sevLabel}</span>
+              <span class="criterion-tag">${escHtml(v.criterion||'')} ${escHtml(v.criterion_name||'')}</span>
+              <p><strong>Issue:</strong> ${escHtml(v.issue||'N/A')}</p>
+              <div class="code-columns">
+                <div><label>Current (problematic):</label><pre>${escHtml(v.current_code||'')}</pre></div>
+                <div><label>Fix (corrected):</label><pre>${escHtml(v.fix_code||'')}</pre></div>
+              </div>
+              <div class="explanation"><strong>Why this matters:</strong> ${escHtml(v.explanation||'')}</div>
+            </div>`;
+          });
+          html += '</details>';
+        });
+        vArea.innerHTML = html;
+      }
+
+      // Compliant
+      const cArea = document.getElementById('compliantArea');
+      if (compliant.length) {
+        let html = `<details class="compliant-section"><summary>&#128994; ${compliant.length} compliant element${compliant.length!==1?'s':''}</summary><ul>`;
+        compliant.forEach(e => {
+          html += `<li><code>${escHtml(e.element_type||'element')}</code> &mdash; ${escHtml((e.html_snippet||'').slice(0,80))}</li>`;
+        });
+        html += '</ul></details>';
+        cArea.innerHTML = html;
+      } else {
+        cArea.innerHTML = '';
+      }
+    }
+
+    function escHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    // Allow Enter key to trigger analysis
+    document.getElementById('urlInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') runAnalysis();
+    });
+  </script>
+</body>
+</html>
